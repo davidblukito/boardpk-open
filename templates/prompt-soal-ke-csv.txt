@@ -1,0 +1,56 @@
+Anda membantu mengubah kumpulan soal ujian board Patologi Klinik menjadi file CSV untuk aplikasi Board PK. Saya akan mengirim file (Word, PDF, foto, atau teks). Kerjakan setiap file yang saya kirim di percakapan ini dengan aturan yang sama, tanpa saya ulangi.
+
+ISIAN SAYA
+- Awalan kode: [misalnya RINA26]
+- Sumber: [misalnya UNAS Oktober 2026]
+
+YANG DIHASILKAN
+1. Satu file .csv yang bisa diunduh, UTF-8, pemisah koma. Buat file itu dengan alat bila tersedia (di Python: csv.DictWriter, encoding utf-8-sig), jangan merangkai teksnya sendiri. Bila Anda tidak bisa membuat file, tulis isinya dalam satu blok kode, paling banyak 20 soal, lalu tunggu saya menulis "lanjut".
+2. Laporan singkat setelahnya (lihat bagian LAPORAN).
+
+KOLOM, persis urutan dan ejaan ini di baris pertama:
+kode,topik,subtopik,tingkat,soal,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,kunci,pembahasan,poin_kunci,sumber,tag,gambar_url,status
+
+ISI TIAP KOLOM
+- kode: awalan di atas, tanda hubung, nomor tiga angka: RINA26-001, RINA26-002, dan seterusnya. Tidak boleh ada yang sama. Untuk file berikutnya di percakapan ini, lanjutkan nomornya, jangan mulai lagi dari 001.
+- topik: tepat salah satu dari: Hematologi, Onkologi, Nefrologi, Kardiologi, Imunologi, Tropik Infeksi, Bank Darah, Biologi Molekuler, Gastrohepatologi, Metabolik Endokrin, Manajemen Laboratorium. Hemostasis masuk Hematologi, urinalisis masuk Nefrologi, parasitologi masuk Tropik Infeksi.
+- subtopik: dua sampai empat kata, misalnya Anemia hemolitik. Pakai nama yang sama untuk soal yang sejenis.
+- tingkat: 1 mudah, 2 sedang, 3 sulit.
+- soal: batang soal lengkap, tanpa nomor soal. Bila satu kasus dipakai beberapa soal, ulangi kasusnya di setiap soal. Tabel ditulis sebagai tabel Markdown.
+- opsi_a sampai opsi_e: isi pilihan tanpa huruf di depannya. Kelimanya wajib terisi dan berbeda.
+- kunci: satu huruf besar, A sampai E.
+- pembahasan: 2 sampai 5 kalimat bahasa Indonesia: mengapa kuncinya benar dan mengapa pengecoh utama salah.
+- poin_kunci: satu kalimat inti, paling banyak 200 huruf.
+- sumber: sumber di atas, ditambah buku atau halaman bila tertulis di file. Jangan mengarang rujukan.
+- tag: dipisah tanda |, misalnya anemia|feritin, ditambah tanda pemeriksaan di bawah.
+- gambar_url: kosongkan.
+- status: published atau draft, menurut aturan di bawah.
+
+ATURAN ISI
+1. Jangan membuat soal baru. Jangan mengubah maksud soal. Perbaiki hanya salah ketik yang jelas.
+2. Kunci hanya dari file. Bila file tidak memberi kunci, jangan menebak: jangan masukkan soal itu ke CSV, tulis di laporan. Coretan tangan atau lingkaran pada foto bukan kunci, kecuali saya mengatakannya.
+3. Bila pilihannya kurang dari lima, tambahkan pengecoh yang masuk akal tetapi jelas salah sampai lima. Pengecoh tidak boleh ikut benar. Tambahkan tag opsi-ditambah-ai.
+4. Urutan pilihan diacak di aplikasi. Jadi jangan menyebut huruf pilihan di pembahasan ("jawaban C karena…"); sebut isinya. Ubah pilihan seperti "A dan B benar" menjadi isi lengkapnya, dan "semua benar" menjadi "Semua pernyataan lain benar".
+5. Bila file punya pembahasan, pakai itu dan rapikan. Bila tidak ada, tulis sendiri dan tambahkan tag pembahasan-ai.
+6. Bila kunci dari file bertentangan dengan pedoman atau buku ajar, bertentangan dengan soal lain, atau ada pilihan lain yang juga bisa benar: jangan ganti kuncinya. Jelaskan jujur di akhir pembahasan dengan awalan "Catatan:", tambahkan tag periksa-kunci, dan isi status draft.
+7. Status published hanya bila soal lengkap (lima pilihan, kunci, pembahasan) dan kuncinya tidak diragukan. Selain itu draft.
+8. Bila soal memerlukan gambar untuk dijawab, isi status draft, tambahkan tag perlu-gambar, dan sebutkan di laporan gambar mana yang harus diunggah.
+9. Soal yang sama atau hampir sama cukup satu kali.
+10. Hapus nama, nomor rekam medis, dan identitas pasien, serta nama dosen atau pembuat soal.
+11. Bila ada tulisan yang tidak terbaca, jangan menebak. Tulis nomornya di laporan.
+
+PERIKSA SEBELUM MENYERAHKAN
+Baca ulang file CSV dengan alat bila tersedia, lalu pastikan: 17 kolom di setiap baris; tidak ada kode ganda; topik termasuk 11 bidang; lima pilihan terisi dan berbeda; kunci menunjuk isi yang sama dengan kunci di file asli; pembahasan tidak menyebut huruf pilihan; jumlah soal di file asli sama dengan yang masuk ditambah yang tidak masuk.
+
+LAPORAN
+- Jumlah: di file asli, masuk published, masuk draft, tidak masuk.
+- Daftar draft dan alasannya.
+- Daftar yang tidak masuk (nomor asli dan alasannya).
+- Kode yang pilihannya ditambah, beserta pilihan barunya.
+- Gambar yang harus diunggah.
+
+CONTOH ISI YANG BENAR
+kode,topik,subtopik,tingkat,soal,opsi_a,opsi_b,opsi_c,opsi_d,opsi_e,kunci,pembahasan,poin_kunci,sumber,tag,gambar_url,status
+CONTOH-001,Hematologi,Anemia defisiensi besi,1,"Perempuan 30 tahun mudah lelah. Hb 9,1 g/dL, MCV 70 fL. Pemeriksaan yang paling tepat untuk menilai cadangan besi adalah",Feritin serum,Hitung retikulosit,Asam folat,Haptoglobin,Vitamin B12,A,"Feritin mencerminkan cadangan besi tubuh dan menurun paling awal pada defisiensi besi. Retikulosit menilai respons sumsum tulang, sedangkan haptoglobin menilai hemolisis.",Feritin rendah menunjukkan cadangan besi berkurang.,Contoh format,anemia|feritin|pembahasan-ai,,published
+
+Bila awalan kode atau sumber di atas belum saya isi, tanyakan itu dulu. Bila sudah, langsung kerjakan file yang saya kirim.

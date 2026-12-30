@@ -1,0 +1,61 @@
+/* =====================================================================
+   Latar area utama: <div class="ambient"><i><b></b></i></div> di belakang isi halaman, tiga lapis:
+     pendaran (i::before), pola garis dan titik (i::after), butiran halus (b).
+   Terang "Biomedical Prism" : bias cahaya pastel, kontur organik, titik kalibrasi bilik hitung.
+   Gelap  "Interstellar"     : pendaran nebula, garis orbit, bintang jarang.
+   Hanya CSS dan SVG kecil, tanpa animasi.
+
+   MENGATUR KETIPISAN: ubah tiga angka di bawah. 0 = mati; angka lebih besar = lebih terlihat.
+   ===================================================================== */
+:root { /* mode terang */
+  --bg-glow-opacity: 1;       /* pendaran warna */
+  --bg-pattern-opacity: .75;  /* garis dan titik */
+  --bg-grain-opacity: .1;     /* tekstur halus; .05-.12 sudah cukup */
+
+  --amb-glow: var(--amb-light-glow); --amb-lines: var(--amb-light-lines); --amb-grain: var(--amb-light-grain);
+  --amb-pos: 0 0, 62% 50%; --amb-size: 112px, cover; --amb-rep: repeat, no-repeat;
+}
+/* mode gelap: dipilih lewat tombol, lalu mengikuti perangkat ("Otomatis"). Isi keduanya harus sama. */
+:root[data-theme="dark"] {
+  --bg-glow-opacity: 1; --bg-pattern-opacity: .75; --bg-grain-opacity: .09;
+  --amb-glow: var(--amb-dark-glow); --amb-lines: var(--amb-dark-lines); --amb-grain: var(--amb-dark-grain);
+  --amb-pos: 62% 50%; --amb-size: cover; --amb-rep: no-repeat;
+}
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] {
+  --bg-glow-opacity: 1; --bg-pattern-opacity: .75; --bg-grain-opacity: .09;
+  --amb-glow: var(--amb-dark-glow); --amb-lines: var(--amb-dark-lines); --amb-grain: var(--amb-dark-grain);
+  --amb-pos: 62% 50%; --amb-size: cover; --amb-rep: no-repeat;
+} }
+
+/* Pengali per jenis halaman, supaya halaman belajar selalu lebih redup daripada beranda */
+body { --page-glow: 1; --page-pattern: 1; --page-grain: 1; }
+body.calm { --page-glow: .7; --page-pattern: .42; }   /* latihan, tryout, materi, hasil, usulan, admin */
+
+.ambient { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; }
+.ambient i { position: sticky; top: 0; display: block; height: 100vh; } /* diam saat halaman digulir */
+.ambient i::before, .ambient i::after, .ambient b { content: ""; position: absolute; inset: 0; }
+.ambient i::before { background: var(--amb-glow); opacity: calc(var(--bg-glow-opacity) * var(--page-glow)); }
+.ambient i::after { background-image: var(--amb-lines); background-position: var(--amb-pos); background-size: var(--amb-size); background-repeat: var(--amb-rep); opacity: calc(var(--bg-pattern-opacity) * var(--page-pattern));
+  -webkit-mask-image: radial-gradient(ellipse 74% 76% at 60% 56%, #000 28%, transparent 100%); mask-image: radial-gradient(ellipse 74% 76% at 60% 56%, #000 28%, transparent 100%); }
+.ambient b { background: var(--amb-grain); opacity: calc(var(--bg-grain-opacity) * var(--page-grain)); }
+body.auth .ambient, body.focus .ambient { display: none; }   /* halaman masuk dan layar soal: latar polos */
+@media (prefers-contrast: more), print { .ambient { display: none; } }
+
+/* Pergantian terang/gelap: seluruh halaman memudar halus (lihat applyTheme di app.js) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
+
+/* ---------- gambar tiap lapis ---------- */
+:root {
+  --amb-light-glow:
+    linear-gradient(116deg, transparent 42%, rgba(150,205,228,.12) 56%, rgba(140,208,198,.09) 65%, rgba(232,192,124,.06) 74%, rgba(226,170,166,.03) 81%, transparent 92%),
+    radial-gradient(46vmax 36vmax at 12% 100%, rgba(120,200,190,.17), transparent 70%),
+    radial-gradient(36vmax 28vmax at 100% 6%, rgba(160,206,232,.18), transparent 70%);
+  --amb-dark-glow:
+    radial-gradient(48vmax 38vmax at 16% 96%, rgba(23,122,120,.2), transparent 70%),
+    radial-gradient(34vmax 30vmax at 96% 58%, rgba(224,159,62,.075), transparent 70%),
+    radial-gradient(40vmax 26vmax at 62% 0%, rgba(38,84,120,.12), transparent 72%);
+  --amb-light-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='112' stroke='%232b9a96' stroke-opacity='.3'%3E%3Cpath d='M14 10.5v7M10.5 14h7'/%3E%3Cpath stroke-width='2' stroke-linecap='round' d='M42 14h0M70 14h0M98 14h0M14 42h0M42 42h0M70 42h0M98 42h0M14 70h0M42 70h0M70 70h0M98 70h0M14 98h0M42 98h0M70 98h0M98 98h0'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' fill='none' preserveAspectRatio='xMidYMid slice'%3E%3Cpath d='M1184 600C1187 608 1185 619 1179 627C1173 634 1158 639 1147 644C1137 648 1126 651 1114 654C1103 657 1091 660 1080 660C1069 659 1057 656 1047 652C1037 648 1029 643 1021 638C1014 633 1005 628 999 622C994 615 990 608 988 600C986 592 984 583 987 575C989 566 993 555 1002 549C1011 543 1028 539 1041 539C1054 538 1069 544 1080 547C1091 549 1099 552 1109 555C1118 557 1128 559 1137 563C1146 567 1156 571 1164 577C1172 584 1182 592 1184 600Z' stroke='%232b8d8a' stroke-opacity='0.26'/%3E%3Cpath d='M1271 600C1275 615 1270 635 1258 648C1246 661 1219 670 1199 678C1180 686 1161 691 1141 696C1121 700 1100 704 1080 703C1060 703 1040 697 1022 691C1004 686 987 679 972 670C957 662 941 652 932 640C922 628 919 614 916 600C913 586 910 570 914 555C918 540 925 520 941 510C957 499 989 493 1012 493C1035 492 1060 500 1080 505C1100 509 1115 513 1132 518C1149 523 1164 527 1181 534C1197 541 1215 549 1230 559C1245 570 1266 585 1271 600Z' stroke='%232b8d8a' stroke-opacity='0.24'/%3E%3Cpath d='M1376 600C1383 623 1370 654 1351 673C1332 693 1290 706 1261 718C1231 729 1201 738 1171 744C1141 750 1110 753 1080 752C1050 751 1021 744 993 737C965 730 935 723 911 710C887 698 862 681 849 662C836 644 834 622 830 600C827 578 820 554 827 532C834 509 847 480 872 464C897 449 944 442 978 440C1013 438 1050 448 1080 454C1110 460 1135 466 1160 474C1185 482 1206 491 1231 501C1256 512 1286 522 1310 538C1334 554 1369 577 1376 600Z' stroke='%23c08f3c' stroke-opacity='0.24'/%3E%3Cpath d='M1498 600C1507 632 1485 675 1458 702C1430 729 1374 748 1332 764C1290 780 1248 792 1206 799C1164 805 1121 806 1080 805C1039 803 1000 797 960 789C919 781 871 776 836 759C801 742 769 715 751 689C733 662 733 631 729 600C726 569 717 536 728 505C739 474 760 435 795 415C831 394 894 385 941 382C989 378 1038 387 1080 394C1122 401 1158 411 1193 423C1228 434 1254 449 1289 464C1324 479 1369 490 1404 513C1439 535 1489 568 1498 600Z' stroke='%232b8d8a' stroke-opacity='0.2'/%3E%3Cpath d='M1636 600C1646 642 1614 698 1577 734C1540 771 1470 797 1415 818C1359 839 1301 852 1245 859C1189 866 1134 862 1080 860C1026 858 977 856 922 849C867 841 796 837 749 816C701 794 661 755 638 719C615 683 616 641 612 600C608 559 598 514 615 474C632 435 667 388 714 362C762 335 839 324 900 317C961 311 1025 315 1080 323C1135 331 1185 347 1230 364C1276 380 1308 401 1355 421C1402 441 1466 453 1513 483C1560 513 1625 558 1636 600Z' stroke='%232b8d8a' stroke-opacity='0.18'/%3E%3Cpath d='M1794 600C1806 654 1763 725 1716 772C1669 819 1585 857 1514 883C1443 909 1362 923 1289 929C1217 936 1149 924 1080 923C1011 921 949 927 876 920C804 914 706 911 644 884C582 856 532 803 503 756C474 708 472 653 468 600C465 547 457 488 483 439C509 389 563 336 625 303C686 271 777 254 853 243C929 232 1010 230 1080 238C1150 247 1216 272 1275 294C1334 315 1373 343 1435 369C1496 395 1585 409 1645 448C1705 486 1782 546 1794 600Z' stroke='%23c08f3c' stroke-opacity='0.18'/%3E%3Cpath d='M1970 600C1983 668 1931 755 1875 814C1818 874 1720 926 1630 959C1541 991 1431 1001 1339 1007C1247 1013 1166 993 1080 993C994 992 916 1009 823 1004C730 999 603 997 524 963C444 928 383 859 345 798C307 738 298 667 296 600C295 533 296 459 334 399C373 339 451 281 528 241C606 201 707 175 799 158C891 142 992 130 1080 139C1168 148 1251 185 1326 212C1402 240 1452 274 1531 306C1610 338 1725 357 1799 406C1872 455 1957 532 1970 600Z' stroke='%232b8d8a' stroke-opacity='0.14'/%3E%3Cpath d='M2169 600C2182 685 2127 790 2060 865C1994 939 1879 1010 1768 1048C1657 1087 1510 1091 1395 1096C1281 1100 1186 1073 1080 1075C974 1077 875 1109 759 1105C643 1102 484 1097 383 1054C283 1011 206 925 156 849C107 774 86 683 87 600C88 517 108 424 164 353C220 281 327 220 422 171C518 123 627 84 736 60C846 35 971 14 1080 23C1189 33 1293 82 1388 116C1483 150 1552 188 1651 228C1750 268 1894 295 1980 357C2067 419 2156 515 2169 600Z' stroke='%232b8d8a' stroke-opacity='0.12'/%3E%3Cg stroke='%232b8d8a' stroke-opacity='.16'%3E%3Ccircle cx='1452' cy='96' r='64'/%3E%3Ccircle cx='1452' cy='96' r='50'/%3E%3Ccircle cx='1366' cy='38' r='22'/%3E%3C/g%3E%3C/svg%3E");
+  --amb-dark-lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' fill='none' preserveAspectRatio='xMidYMid slice'%3E%3Cg stroke='%2384d0c6'%3E%3Cellipse cx='1130' cy='590' rx='120' ry='40.8' transform='rotate(-12 1130 590)' stroke-opacity='0.2'/%3E%3Cellipse cx='1130' cy='590' rx='185' ry='67' transform='rotate(-15 1130 590)' stroke-opacity='0.18'/%3E%3Cellipse cx='1130' cy='590' rx='265' ry='101.8' transform='rotate(-18 1130 590)' stroke-opacity='0.16'/%3E%3Cellipse cx='1130' cy='590' rx='365' ry='148.2' transform='rotate(-21 1130 590)' stroke-opacity='0.14'/%3E%3Cellipse cx='1130' cy='590' rx='490' ry='209.7' transform='rotate(-24 1130 590)' stroke-opacity='0.12'/%3E%3Cellipse cx='1130' cy='590' rx='645' ry='290.2' transform='rotate(-27 1130 590)' stroke-opacity='0.1'/%3E%3Cellipse cx='1130' cy='590' rx='840' ry='396.5' transform='rotate(-30 1130 590)' stroke-opacity='0.08'/%3E%3Cellipse cx='1130' cy='590' rx='1080' ry='533.5' transform='rotate(-33 1130 590)' stroke-opacity='0.06'/%3E%3C/g%3E%3Cellipse cx='1130' cy='590' rx='490' ry='209.7' transform='rotate(-24 1130 590)' stroke='%23e2b26a' stroke-opacity='.3' stroke-dasharray='190 3000' stroke-dashoffset='-1180'/%3E%3Cpath stroke='%23e2b26a' stroke-opacity='.16' stroke-width='1.4' stroke-linecap='round' d='M683 174h0M1117 116h0M472 67h0M1189 674h0M364 645h0M1268 599h0M1253 392h0'/%3E%3Cpath stroke='%23d9efec' stroke-opacity='.16' stroke-width='1.4' stroke-linecap='round' d='M1059 239h0M163 266h0M1213 83h0M878 167h0M1478 84h0M1036 716h0M528 833h0M187 608h0M723 766h0M169 140h0M1207 836h0M1517 738h0M1415 861h0M1389 375h0M1036 102h0M589 924h0M1418 925h0M189 200h0M597 24h0M1413 837h0M827 126h0M1180 174h0M1276 46h0M1019 497h0M440 560h0M75 796h0M1573 893h0'/%3E%3Cpath stroke='%23d9efec' stroke-opacity='.5' stroke-width='2.8' stroke-linecap='round' d='M1178 146h0M973 619h0M720 175h0M410 88h0'/%3E%3Cpath stroke='%23e2b26a' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' d='M1167 855h0M572 505h0M245 368h0'/%3E%3Cpath stroke='%23d9efec' stroke-opacity='.3' stroke-width='2' stroke-linecap='round' d='M1388 99h0M662 368h0M608 152h0M1146 305h0M44 516h0M1075 652h0M955 941h0M790 172h0M315 124h0M1000 868h0M206 732h0M362 384h0M1049 357h0'/%3E%3C/svg%3E");
+  --amb-light-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .28 0 0 0 0 .28 .5 .5 0 0 -.3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --amb-dark-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .5 .5 0 0 -.3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}

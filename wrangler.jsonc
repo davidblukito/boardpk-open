@@ -1,0 +1,22 @@
+// Pengaturan Cloudflare Workers (dibaca otomatis oleh `npx wrangler deploy`
+// dan oleh Cloudflare saat memasang dari GitHub).
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // harus sama dengan nama proyek di dashboard Cloudflare
+  "name": "boardpk",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // hanya /api/* yang menjalankan Worker; file lain dilayani langsung (gratis)
+    "run_worker_first": ["/api/*"]
+  },
+  // enam kali sehari (menit ke-17, waktu UTC): membaca database sebentar supaya
+  // proyek Supabase gratis tidak dijeda karena sepi. Lihat worker/jaga.js
+  "triggers": { "crons": ["17 */4 * * *"] },
+  // pertahankan variabel yang Anda isi di dashboard Cloudflare saat deploy ulang
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

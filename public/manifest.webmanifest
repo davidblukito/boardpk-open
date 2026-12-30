@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Board PK · Latihan Board Patologi Klinik",
+  "short_name": "Board PK",
+  "description": "Latihan soal ujian board Patologi Klinik, bisa dipakai tanpa akun.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f0e9",
+  "theme_color": "#0f6a71",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
