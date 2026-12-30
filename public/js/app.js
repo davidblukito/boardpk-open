@@ -137,7 +137,7 @@ function compactHelp() {
 }
 function showHelp() {
   const steps = [
-    ['pen', 'Latihan soal', 'Pilih topik dan jumlah soal. Jawaban langsung dinilai, lengkap dengan pembahasan dan tombol penjelasan AI.'],
+    ['pen', 'Latihan soal', 'Pilih topik dan jumlah soal. Jawaban langsung dinilai, lengkap dengan pembahasan dan tombol penjelasan AI. Belum yakin? Tandai Ragu-ragu supaya soalnya diulang.'],
     ['timer', 'Tryout', 'Simulasi ujian dengan waktu. Tandai soal yang ragu-ragu; nilai dan pembahasan muncul setelah selesai.'],
     ['chart', 'Statistik', 'Lihat akurasi per topik, topik terlemah, dan latih ulang soal yang masih salah.'],
     ['repeat', 'Ulangan berjadwal', 'Soal yang pernah salah muncul lagi di beranda setelah 1, 3, 7, dan 21 hari sampai Anda menguasainya.'],
@@ -252,11 +252,11 @@ async function dailyPick(done) {
 }
 function dailyHtml(d, done) {
   const { q } = d, chosen = done?.chosen, right = chosen === q.answer;
-  return `<div class="daily-h"><span class="tchip sm" style="background:${topicMeta(q.topic)[1]}">${topicIcon(q.topic)}</span><span><b>${esc(q.topic)}</b>${q.subtopic ? `<small>${esc(q.subtopic)}</small>` : ''}</span></div>
+  return `<div class="daily-h"><span class="tchip sm" style="background:${topicMeta(q.topic)[1]}">${topicIcon(q.topic)}</span><span><b>${esc(q.topic)}</b></span></div>
     <div class="stem">${rich(q.stem)}</div>${questionMedia(q)}
     <div class="opts">${optionList(q, d, { reveal: !!done, chosen })}</div>
     ${done ? `<div class="feedback ${right ? 'ok' : 'no'}" id="dfb" tabindex="-1">${icon(right ? 'check' : 'x')}<span>${right ? 'Benar!' : 'Belum tepat.'} Jawaban: <b>${nl2br(q.options.find(o => o.key === q.answer)?.text || q.answer)}</b></span></div>
-      ${explBlock(q)}
+      ${explBlock(q, d.order[q.id])}
       ${aiBlock(q, chosen)}<p class="muted small daily-next">Soal baru menunggu besok.</p>` : ''}`;
 }
 async function bindDaily(attempts, topics) {
@@ -434,7 +434,7 @@ function finishSession() {
   const s = session; if (!s) return;
   // Sesi dilepas sebelum menunggu jaringan, supaya tidak bisa dikumpulkan dua kali.
   session = null; stopTimer();
-  const all = s.questions.map(q => ({ question_id: q.id, code: q.code, topic: q.topic, chosen: s.answers[q.id] || null, correct: s.answers[q.id] === q.answer }));
+  const all = s.questions.map(q => ({ question_id: q.id, code: q.code, topic: q.topic, chosen: s.answers[q.id] || null, correct: s.answers[q.id] === q.answer, ...(s.flags[q.id] ? { unsure: true } : {}) }));
   const { answers, total, correct, score } = scoreOf(s.mode, all);
   if (!total) { saveSession(); toast('Belum ada soal yang dijawab, jadi tidak ada hasil yang disimpan.'); location.hash = '#/'; return; }
   const attempt = {
@@ -881,6 +881,7 @@ async function viewTryoutSetup() {
         <label>Jumlah soal<select id="n">${[25, 50, 100, 150, 200].map(n => `<option ${n === 100 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>Waktu (menit)<input id="dur" type="number" min="5" data-stepper="10" value="120"></label>
       </div>
+      <p class="muted tiny">Waktu mengikuti jumlah soal, 1,2 menit per soal. Anda tetap bisa mengubahnya.</p>
       ${blueprint ? `<label>Susunan soal<select id="mix"><option value="plan">Mengikuti bobot kisi-kisi</option><option value="even">Proporsional jumlah soal</option></select></label><p class="muted tiny">Bobot dari ${esc(blueprint.source)}.</p>` : '<p class="small"><b>Susunan soal:</b> proporsional jumlah soal. Bidang yang soalnya lebih banyak akan lebih sering muncul.</p>'}
       <details><summary>Batasi topik (opsional)</summary><div class="chips" id="tp">${topics.map(t => `<label class="chip"><input type="checkbox" value="${esc(t.topic)}"><span><i class="tchip sm" style="background:${topicMeta(t.topic)[1]}">${topicIcon(t.topic)}</i>${esc(t.topic)} <em>${t.total}</em></span></label>`).join('')}</div></details>
       <button class="btn primary block" id="go">Mulai tryout acak</button>
@@ -892,13 +893,18 @@ async function viewTryoutSetup() {
     const qs = await liveQuestions(p.question_ids);
     startSession({ mode: 'tryout', title: p.name, questions: qs, package_id: p.id, duration_min: p.duration_min });
   }));
+  // Waktu otomatis sampai diubah sendiri; mengganti jumlah soal menghitungnya lagi
+  let ownTime = false; const autoTime = n => Math.max(5, Math.round(n * 1.2));
+  $('#n').addEventListener('change', e => { ownTime = false; $('#dur').value = autoTime(+e.target.value); });
+  for (const t of ['input', 'change']) $('#dur').addEventListener(t, () => { ownTime = true; });
   $('#go').onclick = tap(async () => {
-    const sel = $$('#tp input:checked').map(i => i.value), n = +$('#n').value, dur = Math.max(5, +$('#dur').value || 120);
+    const sel = $$('#tp input:checked').map(i => i.value), n = +$('#n').value;
     const avail = Object.fromEntries(topics.filter(t => !sel.length || sel.includes(t.topic)).map(t => [t.topic, t.total]));
     const weights = $('#mix')?.value === 'plan' ? Object.fromEntries(Object.entries(blueprint.weights).filter(([t]) => !sel.length || sel.includes(t))) : avail;
     const parts = allocate(Math.min(n, $('#mix')?.value === 'plan' ? n : Object.values(avail).reduce((a, b) => a + b, 0)), weights, avail), short = parts.filter(r => r.take < r.want);
     const qs = shuffle((await Promise.all(parts.filter(r => r.take).map(r => api.randomQuestions({ topics: [r.topic], limit: r.take })))).flat());
     if (!qs.length) return toast('Belum ada soal untuk pilihan ini.', 'warn');
+    const dur = ownTime ? Math.max(5, +$('#dur').value || autoTime(qs.length)) : autoTime(qs.length); // soal yang tersedia bisa lebih sedikit
     const ok = await confirmBox('Mulai tryout acak?', `${qs.length} soal dalam ${dur} menit.${short.length ? ` Soal belum cukup untuk memenuhi bobot di ${short.map(r => `${r.topic} (${r.take} dari ${r.want})`).join(', ')}.` : qs.length < n ? ' Hanya sebanyak itu soal yang tersedia.' : ''}`, 'Mulai');
     if (ok) startSession({ mode: 'tryout', title: 'Tryout acak ' + qs.length + ' soal', questions: qs, duration_min: dur });
   });
@@ -908,20 +914,50 @@ async function viewTryoutSetup() {
 // Sesi berjalan
 // ---------------------------------------------------------------------
 let timer = null;
-const stopTimer = () => { if (timer) { clearInterval(timer); timer = null; } document.onkeydown = null; };
+let idleTimer = null;
+const stopTimer = () => { clearTimeout(idleTimer); if (timer) { clearInterval(timer); timer = null; } document.onkeydown = null; };
 
+// Keterangan tombol nomor soal di navigasi tryout untuk pembaca layar
+const goLabel = (s, i) => { const id = s.questions[i].id; return `Soal ${i + 1}, ${s.answers[id] ? 'sudah dijawab' : 'belum dijawab'}${s.flags[id] ? ', ragu-ragu' : ''}`; };
 function optionList(q, s, { reveal, chosen }) {
   return s.order[q.id].map((key, i) => {
     const o = q.options.find(x => x.key === key); if (!o) return '';
     let cls = 'paper opt';
     if (reveal) { if (key === q.answer) cls += ' right'; else if (key === chosen) cls += ' wrong'; }
     else if (key === chosen) cls += ' picked';
-    return `<button class="${cls}" data-key="${esc(key)}" ${reveal ? 'disabled' : ''}><span class="lt">${LETTERS[i]}</span><span>${nl2br(o.text)}</span></button>`;
+    return `<button class="${cls}" data-key="${esc(key)}" aria-pressed="${key === chosen}" ${reveal ? 'disabled' : ''}><span class="lt">${LETTERS[i]}</span><span>${nl2br(o.text)}</span></button>`;
   }).join('');
 }
 
-// Poin kunci (bila ada) di atas pembahasan
-const explBlock = q => `${q.key_point ? `<p class="paper keyp"><b>Poin kunci</b> ${esc(q.key_point)}</p>` : ''}<div class="paper expl"><h4>Pembahasan</h4>${q.explanation ? `<div>${rich(q.explanation)}</div>` : '<div class="muted">Belum ada pembahasan tertulis.</div>'}${q.source ? `<div class="muted tiny">Sumber: ${esc(q.source)}</div>` : ''}</div>`;
+// Pembahasan ditulis dengan huruf urutan asli, sedangkan pilihan di layar diacak. Huruf yang merujuk ke
+// pilihan diganti ke huruf yang sedang tampil: di tengah kalimat ("pilihan B", "opsi A dan C") dan di awal
+// baris daftar "Mengapa bukan yang lain:" / "Pilihan lain:" ("B. …" atau "- B. …"). Daftar itu diurutkan
+// menurut layar, dan baris untuk jawaban benar tidak ditampilkan.
+const LIST_HEAD = /^\W*(?:mengapa (?:bukan|tidak)|(?:pilihan|opsi|jawaban)(?: yang)? (?:lain|salah)).*:\W*$/i, LIST_ITEM = /^(\s*(?:[-*•]\s*)?)\(?([A-E])[.):]\s+/;
+function screenLetters(text, q, order) {
+  if (!text || !order) return text;
+  const to = k => LETTERS[order.indexOf(k)] || k, out = [];
+  const lines = text.replace(/\b([Oo]psi|[Pp]ilihan|[Jj]awaban)(\s+\(?)([A-E](?:(?:,\s*|,?\s+(?:dan|atau)\s+)[A-E])*)(?![\w+-])/g, (m, word, gap, ks) => word + gap + ks.replace(/[A-E]/g, to)).split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    out.push(lines[i]);
+    if (!LIST_HEAD.test(lines[i])) continue;
+    const items = []; let j = i + 1;
+    for (; j < lines.length; j++) {
+      const m = lines[j].match(LIST_ITEM);
+      if (m) items.push({ key: m[2], rows: [`${m[1]}${to(m[2])}. ${lines[j].slice(m[0].length)}`] });
+      else if (items.length && lines[j].trim()) items.at(-1).rows.push(lines[j]);
+      else if (lines[j].trim() || !LIST_ITEM.test(lines[j + 1] || '')) break; // daftar selesai; baris kosong di antara butir dilewati
+    }
+    if (!items.length) continue;
+    const rest = items.filter(x => x.key !== q.answer).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+    if (rest.length) out.push(...rest.flatMap(x => x.rows)); else out.pop();
+    i = j - 1;
+  }
+  return out.join('\n');
+}
+
+// Poin kunci (bila ada) di atas pembahasan. order = urutan pilihan yang sedang tampil; tanpa order, teks tampil seperti ditulis
+const explBlock = (q, order) => `${q.key_point ? `<p class="paper keyp"><b>Poin kunci</b> ${esc(screenLetters(q.key_point, q, order))}</p>` : ''}<div class="paper expl"><h4>Pembahasan</h4>${q.explanation ? `<div>${rich(screenLetters(q.explanation, q, order))}</div>` : '<div class="muted">Belum ada pembahasan tertulis.</div>'}${q.source ? `<div class="muted tiny">Sumber: ${esc(q.source)}</div>` : ''}</div>`;
 
 function aiBlock(q, chosen) {
   return `<div class="ai-box" id="ai-${q.id}">
@@ -933,7 +969,7 @@ function aiBlock(q, chosen) {
 async function runAI(btn, q) {
   const box = btn.closest('.ai-box'), out = $('.ai-out', box);
   const chosen = btn.dataset.chosen || null;
-  btn.disabled = true; out.innerHTML = '<div class="ai-wait" role="status"><span class="mitosis" aria-hidden="true"><i></i><i></i></span><span>AI sedang menyusun penjelasan…</span></div>';
+  btn.disabled = true; out.innerHTML = `<div class="ai-wait first" role="status">${btn.closest('[data-nomascot]') ? '' : '<span class="mascot" data-mascot="mikroskop" aria-hidden="true"></span>'}<span class="mitosis" aria-hidden="true"><i></i><i></i></span><small>Menyusun pembahasan…</small></div>`;
   try {
     let r = MODE === 'supabase' ? await api.cachedExplanation(q.id, q.version, chosen || '-').catch(() => null) : null;
     if (r && (/^\s*#{1,6}\s/m.test(r.content) || r.content.split(/\s+/).length > 120)) r = null; // penjelasan versi lama dibuat ulang
@@ -991,7 +1027,7 @@ function progressDots(s, tryout) {
   return `<div class="pdots" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${s.index + 1}" aria-label="Soal ${s.index + 1} dari ${n}">${s.questions.map((x, i) => {
     const a = s.answers[x.id];
     const st = !a ? '' : tryout ? 'ans' : (s.revealed[x.id] ? (a === x.answer ? 'ok' : 'no') : 'ans');
-    return `<i class="${st} ${i === s.index ? 'cur' : ''}"></i>`;
+    return `<i class="${st} ${i === s.index ? 'cur' : ''} ${s.flags[x.id] ? 'flg' : ''}"></i>`;
   }).join('')}</div>`;
 }
 
@@ -1001,49 +1037,65 @@ async function viewSession() {
   if (!session) { location.hash = '#/'; return; }
   const s = session; const tryout = s.mode === 'tryout';
   const bookmarks = new Set(await api.listBookmarks().catch(() => []));
+  // Panah di tepi layar hanya tampil saat tombol Sebelumnya/Berikutnya tidak terlihat
+  let sideOn = false;
+  const seeNav = new IntersectionObserver(l => { sideOn = !l.at(-1).isIntersecting; $('.qsides')?.classList.toggle('on', sideOn); });
+  const seeMascot = new IntersectionObserver(l => { if (l.at(-1).isIntersecting) l.at(-1).target.show?.(); }, { threshold: .6 });
   const draw = () => {
-    const q = s.questions[s.index]; const chosen = s.answers[q.id];
+    const q = s.questions[s.index]; const chosen = s.answers[q.id], last = s.index === s.questions.length - 1;
     const reveal = !tryout && s.revealed[q.id];
     const answeredCount = Object.keys(s.answers).length;
     view().innerHTML = `
       <h1 class="sr">${esc(s.title)}</h1><div class="sess-head">
         <button class="back" id="quit" aria-label="Keluar">${icon('x')}</button>
-        <div class="grow"><div class="row between gap"><span class="qpos">Soal ${s.index + 1} dari ${s.questions.length}</span><span class="qtitle">${esc(s.title)}</span></div>${progressDots(s, tryout)}</div>
+        <div class="grow"><div class="row between gap"><span class="qpos">Soal ${s.index + 1} dari ${s.questions.length}</span>${s.title === q.topic ? '' : `<span class="qtitle">${esc(s.title)}</span>`}</div>${progressDots(s, tryout)}</div>
         ${tryout ? `<div class="timer" id="tm">${icon('timer')}<span>--:--</span></div>` : ''}
+        <button type="button" class="icon theme-tg" id="stg"></button>
+      </div>
+      <div class="qsides ${sideOn ? 'on' : ''}">
+        <button type="button" class="qside prev" data-side="prev" aria-label="Soal sebelumnya" title="Soal sebelumnya" ${s.index === 0 ? 'disabled' : ''}>${icon('back')}</button>
+        <button type="button" class="qside next" data-side="${last ? 'done' : 'next'}" aria-label="${last ? 'Selesai' : 'Soal berikutnya'}" title="${last ? 'Selesai' : 'Soal berikutnya'}">${icon(last ? 'check' : 'next')}</button>
       </div>
       <article class="qcard">
-        <div class="qmeta"><div><span class="small muted">${esc(q.topic)}${q.subtopic ? ' · ' + esc(q.subtopic) : ''}</span></div>
-          <span class="row"><button class="icon ${bookmarks.has(q.id) ? 'on' : ''}" id="bm" title="Simpan soal" aria-label="Simpan soal">${icon('star')}</button>${reveal && canPropose() ? fixBtn(q) : ''}<button class="icon" id="rp" title="Laporkan soal" aria-label="Laporkan soal">${icon('flag')}</button></span></div>
+        <div class="qmeta"><div><span class="small muted">${esc(q.topic)}</span></div>
+          <span class="row"><button type="button" class="unsure" id="fl" aria-pressed="${!!s.flags[q.id]}" title="Tandai bila belum yakin, walaupun sudah dijawab (R)">${icon('flag')}Ragu-ragu</button><button class="icon ${bookmarks.has(q.id) ? 'on' : ''}" id="bm" title="Simpan soal" aria-label="Simpan soal">${icon('star')}</button>${reveal && canPropose() ? fixBtn(q) : ''}<button class="icon" id="rp" title="Laporkan soal" aria-label="Laporkan soal">${icon('report')}</button></span></div>
         <div class="stem">${rich(q.stem)}</div>
         ${questionMedia(q)}
         <div class="opts">${optionList(q, s, { reveal, chosen })}</div>
         ${reveal ? `<div class="feedback ${chosen === q.answer ? 'ok' : 'no'}">${icon(chosen === q.answer ? 'check' : 'x')}<span>${chosen === q.answer ? 'Benar!' : 'Belum tepat.'} Jawaban: <b>${nl2br(q.options.find(o => o.key === q.answer)?.text || q.answer)}</b></span></div>
-          ${explBlock(q)}
+          ${explBlock(q, s.order[q.id])}
           <div class="row end">${cardBtn(q)}</div>${aiBlock(q, chosen)}` : ''}
-        ${tryout ? `<label class="flag"><input type="checkbox" id="fl" ${s.flags[q.id] ? 'checked' : ''}> Ragu-ragu</label>` : ''}
+        ${tryout ? '' : '<div class="qm" aria-hidden="true"></div>'}
       </article>
       <div class="sess-nav">
         <button class="btn" id="prev" ${s.index === 0 ? 'disabled' : ''}>${icon('back')} Sebelumnya</button>
         ${s.index < s.questions.length - 1 ? `<button class="btn primary" id="next">Berikutnya ${icon('next')}</button>` : `<button class="btn primary" id="done">${icon('check')} Selesai</button>`}
       </div>
-      ${kbdSeen ? '' : '<p class="kbd-hint"><span><kbd>A</kbd>–<kbd>E</kbd> menjawab · <kbd>Enter</kbd> lanjut · <kbd>S</kbd> simpan · <kbd>←</kbd> <kbd>→</kbd> pindah soal</span><button type="button" class="link small" id="kbdx">Mengerti</button></p>'}
+      ${kbdSeen ? '' : '<p class="kbd-hint"><span><kbd>A</kbd>–<kbd>E</kbd> menjawab · <kbd>Enter</kbd> lanjut · <kbd>R</kbd> ragu-ragu · <kbd>S</kbd> simpan · <kbd>←</kbd> <kbd>→</kbd> pindah soal</span><button type="button" class="link small" id="kbdx">Mengerti</button></p>'}
       ${tryout ? `<div class="paper card pad"><div class="row between small"><b>Navigasi soal</b><span class="muted">${answeredCount}/${s.questions.length} dijawab</span></div>
-        <div class="legend mt"><span><i class="a"></i>Dijawab</span><span><i class="f"></i>Ragu-ragu</span><span><i></i>Belum</span></div><div class="navgrid">${s.questions.map((x, i) => `<button data-go="${i}" class="${i === s.index ? 'cur' : ''} ${s.answers[x.id] ? 'ans' : ''} ${s.flags[x.id] ? 'flg' : ''}">${i + 1}</button>`).join('')}</div>
+        <div class="legend mt"><span><i class="a"></i>Dijawab</span><span><i class="f"></i>Ragu-ragu</span><span><i></i>Belum</span></div><div class="navgrid">${s.questions.map((x, i) => `<button type="button" data-go="${i}" aria-label="${goLabel(s, i)}" ${i === s.index ? 'aria-current="true"' : ''} class="${i === s.index ? 'cur' : ''} ${s.answers[x.id] ? 'ans' : ''} ${s.flags[x.id] ? 'flg' : ''}">${i + 1}</button>`).join('')}</div>
         <button class="btn block" id="done2">Selesai & lihat nilai</button></div>` : `<div class="center"><button class="link small" id="done2">Akhiri latihan sekarang</button></div>`}`;
 
     $$('.opt').forEach(b => b.onclick = () => {
       s.answers[q.id] = b.dataset.key;
       if (!tryout) s.revealed[q.id] = true;
       saveSession(); draw();
+      if (tryout) $(`.opt[data-key="${b.dataset.key}"]`)?.focus({ preventScroll: true }); // supaya "dipilih" dibacakan
     });
     $('#kbdx') && ($('#kbdx').onclick = () => { kbdSeen = true; $('.kbd-hint').remove(); });
     $('#prev').onclick = () => { s.index--; saveSession(); draw(); window.scrollTo(0, 0); };
     $('#next') && ($('#next').onclick = () => { s.index++; saveSession(); draw(); window.scrollTo(0, 0); });
-    $$('[data-go]').forEach(b => b.onclick = () => { s.index = +b.dataset.go; saveSession(); draw(); });
-    $('#fl') && ($('#fl').onchange = e => { s.flags[q.id] = e.target.checked; saveSession(); });
+    $$('[data-side]').forEach(b => b.onclick = () => $('#' + b.dataset.side)?.click()); // panah di tepi layar lebar: sama dengan tombol di bawah soal
+    $$('[data-go]').forEach(b => b.onclick = () => { s.index = +b.dataset.go; saveSession(); draw(); $(`[data-go="${s.index}"]`)?.focus({ preventScroll: true }); });
+    $('#fl').onclick = () => { // tanpa menggambar ulang, supaya posisi baca dan jawaban AI tidak hilang
+      const on = s.flags[q.id] = !s.flags[q.id]; saveSession();
+      $('#fl').setAttribute('aria-pressed', on);
+      $$('.pdots i')[s.index]?.classList.toggle('flg', on); const g = $(`[data-go="${s.index}"]`); g?.classList.toggle('flg', on); g?.setAttribute('aria-label', goLabel(s, s.index));
+    };
     const done = async () => {
       const left = s.questions.filter(x => !s.answers[x.id]).length;
-      const ok = await confirmBox('Selesai sekarang?', left ? `Masih ada ${left} soal yang belum dijawab. ${tryout ? 'Soal kosong dinilai salah.' : 'Soal itu tidak ikut dinilai.'}` : 'Semua soal sudah dijawab.', 'Selesai');
+      const unsure = s.questions.filter(x => s.answers[x.id] && s.flags[x.id]).length;
+      const ok = await confirmBox('Selesai sekarang?', (left ? `Masih ada ${left} soal yang belum dijawab. ${tryout ? 'Soal kosong dinilai salah.' : 'Soal itu tidak ikut dinilai.'}` : 'Semua soal sudah dijawab.') + (unsure ? ` ${unsure} soal yang sudah dijawab ditandai ragu-ragu.` : ''), 'Selesai');
       if (ok) finishSession();
     };
     $('#done') && ($('#done').onclick = done); $('#done2').onclick = done;
@@ -1056,8 +1108,23 @@ async function viewSession() {
     $('#bm').onclick = tap(async () => { const on = await api.toggleBookmark(q.id); on ? bookmarks.add(q.id) : bookmarks.delete(q.id); $('#bm').classList.toggle('on', on); toast(on ? 'Soal disimpan' : 'Dihapus dari tersimpan'); });
     $('#rp').onclick = tap(async () => { const m = await promptBox('Laporkan soal ini', 'Contoh: kunci jawaban sepertinya C, menurut pedoman terbaru …'); if (m) { await api.reportQuestion(q.id, m); toast('Terima kasih, laporan terkirim'); } });
     $$('[data-ai]').forEach(b => b.onclick = () => runAI(b, q));
-    bindFix(); bindCardBtn(view());
-    if (tryout) tick();
+    bindFix(); bindCardBtn(view()); bindThemeBtn($('#stg'));
+    seeNav.disconnect(); seeNav.observe($('.sess-nav'));
+    if (tryout) tick(); else mascotFor(q, reveal, chosen === q.answer);
+  };
+  // Maskot di pojok panel soal, hanya di latihan: benar = mengangguk sekali, salah = diam,
+  // 90 detik tanpa jawaban = menunggu (sekali per soal). Gambarnya baru diambil saat tempatnya terlihat.
+  const mascotFor = (q, reveal, right) => {
+    clearTimeout(idleTimer); seeMascot.disconnect();
+    const box = $('.qm'), seen = s.mascot ||= {}, put = (pose, still, cls) => { box.className = 'qm want ' + cls; box.innerHTML = `<span class="mascot" data-mascot="${pose}" ${still ? 'data-still' : ''}></span>`; };
+    if (!reveal) {
+      if (!seen[q.id]) idleTimer = setTimeout(() => { if (!box.isConnected) return; seen[q.id] = 'wait'; saveSession(); put('menunggu', false, 'idle'); }, 90000);
+      return;
+    }
+    const nod = right && seen[q.id] !== 'nod';
+    box.className = 'qm want';
+    box.show = () => { seeMascot.disconnect(); if (nod) { seen[q.id] = 'nod'; saveSession(); } put('mengangguk', !nod, ''); };
+    seeMascot.observe(box);
   };
   const tick = () => {
     const el = $('#tm'); if (!el || !s.ends_at) return;
@@ -1074,6 +1141,7 @@ async function viewSession() {
     const shown = session?.questions[session.index], open = shown && !tryout && session.revealed[shown.id];
     // Huruf B adalah pilihan jawaban B, jadi baru berarti "simpan" setelah soalnya dijawab. S selalu menyimpan.
     if (/^s$/i.test(e.key) || (open && /^b$/i.test(e.key))) { $('#bm')?.click(); return; }
+    if (/^r$/i.test(e.key)) { $('#fl')?.click(); return; }
     if (e.key === 'Enter') { if (/button|a|summary/i.test(e.target.tagName) && !e.target.closest('.opt')) return; if (open || (tryout && session.answers[shown.id])) { e.preventDefault(); ($('#next') || $('#done'))?.click(); } return; }
     const i = '12345'.indexOf(e.key) >= 0 ? '12345'.indexOf(e.key) : LETTERS.toLowerCase().indexOf(e.key.toLowerCase());
     if (i >= 0 && e.key.length === 1) $$('.opt')[i]?.click();
@@ -1106,34 +1174,36 @@ async function viewResult() {
   if (!data) { location.hash = '#/'; return; }
   const { attempt: a, questions, order, skipped = 0 } = data;
   const byId = Object.fromEntries(a.answers.map(x => [x.question_id, x]));
-  const wrong = questions.filter(q => !byId[q.id]?.correct);
+  const wrong = questions.filter(q => !byId[q.id]?.correct), unsure = questions.filter(q => byId[q.id]?.unsure && byId[q.id].chosen);
   // bidang dengan soal salah terbanyak = langkah berikutnya
   const worst = Object.entries(wrong.reduce((m, q) => ({ ...m, [q.topic]: (m[q.topic] || 0) + 1 }), {})).map(([topic, n]) => ({ topic, n })).sort((x, y) => y.n - x.n)[0];
   const prev = (await myAttempts().catch(() => [])).find(x => x.mode === a.mode && x.title !== DAILY && x.id !== a.id && new Date(x.finished_at || x.created_at) < new Date(a.finished_at));
+  const diff = prev ? Math.round(a.score) - Math.round(prev.score) : 0; // selisih angka yang tampil
   view().innerHTML = `${header('Hasil ' + (a.mode === 'tryout' ? 'tryout' : 'latihan'))}
-    <div class="paper card result-hero"><span class="mascot" data-mascot="mengangguk"></span>
+    <div class="paper card result-hero">${a.mode === 'tryout' ? '' : '<span class="mascot" data-mascot="mengangguk"></span>'}
       <div class="badge">${icon(a.mode === 'tryout' ? 'timer' : 'pen')}</div>
       
       <div class="muted small">${esc(a.title)}</div>
       <div class="bigscore"><span data-count="${Math.round(a.score)}">${Math.round(a.score)}</span><small>%</small></div>
-      ${prev ? `<div class="row center gap"><span class="prev">${Math.round(prev.score)}</span><span class="delta ${a.score < prev.score ? 'down' : ''}">${a.score >= prev.score ? '+' : ''}${Math.round(a.score - prev.score)} dari sebelumnya</span></div>` : ''}
+      ${!prev ? '' : diff ? `<div class="row center gap"><span class="prev">${Math.round(prev.score)}</span><span class="delta ${diff < 0 ? 'down' : ''}">${diff > 0 ? '+' : ''}${diff} dari sebelumnya</span></div>` : '<p class="muted small">sama dengan sesi sebelumnya</p>'}
       <h2>${wrong.length ? `Ulangi ${worst.n} soal ${esc(worst.topic)} yang salah` : 'Semua jawaban benar'}</h2>
       <p>${a.correct} benar dari ${a.total} soal · waktu ${fmtTime(a.duration_s)}${skipped ? `<br><span class="muted small">${skipped} soal belum dijawab, tidak ikut dinilai</span>` : ''}</p>
-      <div class="row center gap wrap">${wrong.length ? `<button class="btn primary" id="redo">${icon('repeat')} Ulangi yang salah (${wrong.length})</button>` : ''}<a class="btn" href="#/">Beranda</a></div>
+      <div class="row center gap wrap">${wrong.length ? `<button class="btn primary" id="redo">${icon('repeat')} Ulangi yang salah (${wrong.length})</button>` : ''}${unsure.length ? `<button class="btn" id="redou">${icon('flag')} Ulangi yang ragu-ragu (${unsure.length})</button>` : ''}<a class="btn" href="#/">Beranda</a></div>
     </div>
     <div class="paper card pad"><h3>Akurasi per bidang dan subtopik</h3>${subRows(questions, byId)}</div>
     ${wrong.length ? `<div class="paper card pad"><h3>Soal yang salah (${wrong.length})</h3><ul class="wlist">${wrong.map(q => { const i = questions.indexOf(q); return `<li><button type="button" data-rv="${i}"><b>${i + 1}</b><span><span>${esc(snippet(q.stem, 120))}</span><small>Jawaban: ${esc(snippet(answerText(q), 100))}</small></span></button></li>`; }).join('')}</ul></div>` : ''}
+    ${unsure.length ? `<div class="paper card pad" id="ulist"><h3>Soal yang ragu-ragu (${unsure.length})</h3><p class="muted small">Yang jawabannya benar pun masuk ulangan berjadwal mulai besok, supaya pemahamannya diperiksa lagi.</p><ul class="wlist">${unsure.map(q => { const i = questions.indexOf(q), right = byId[q.id].correct; return `<li><button type="button" data-rv="${i}"><b class="${right ? 'okc' : ''}">${i + 1}</b><span><span>${esc(snippet(q.stem, 120))}</span><small><span class="${right ? 'okc' : 'errc'}">${right ? 'Benar' : 'Salah'}</span> · Jawaban: ${esc(snippet(answerText(q), 100))}</small></span></button></li>`; }).join('')}</ul></div>` : ''}
     <div class="paper card pad"><div class="row between"><h3>Pembahasan</h3><label class="small"><input type="checkbox" id="onlyw"> Hanya yang salah</label></div>
       <div class="rvmap" aria-label="Lompat ke soal">${questions.map((q, i) => { const x = byId[q.id] || {}; return `<button data-rv="${i}" class="${x.correct ? 'ok' : x.chosen ? 'no' : 'skip'}" title="Soal ${i + 1}: ${x.correct ? 'benar' : x.chosen ? 'salah' : 'tidak dijawab'}">${i + 1}</button>`; }).join('')}</div>
       <div class="legend rvleg"><span><i class="ok"></i>Benar</span><span><i class="no"></i>Salah</span><span><i class="skip"></i>Tidak dijawab</span></div>
-      <div id="rev">${questions.map((q, i) => {
+      <div id="rev" ${a.mode === 'tryout' ? 'data-nomascot' : ''}>${questions.map((q, i) => {
         const x = byId[q.id] || {};
         const s = { order };
-        return `<details class="rv ${x.correct ? 'ok' : x.chosen ? 'no' : 'skip'}" data-w="${x.correct ? 0 : 1}" id="rv${i}"><summary><span class="dot"></span>${i + 1}. ${esc(snippet(q.stem, 110))}</summary>
+        return `<details class="rv ${x.correct ? 'ok' : x.chosen ? 'no' : 'skip'}" data-w="${x.correct ? 0 : 1}" id="rv${i}"><summary><span class="dot"></span><span class="grow">${i + 1}. ${esc(snippet(q.stem, 110))}</span>${x.unsure ? `<span class="tag uns">${icon('flag')}Ragu-ragu</span>` : ''}</summary>
           <div class="stem">${rich(q.stem)}</div>${questionMedia(q)}
           <div class="opts">${optionList(q, s, { reveal: true, chosen: x.chosen })}</div>
           ${x.chosen ? '' : '<div class="muted small">Tidak dijawab.</div>'}
-          ${explBlock(q)}
+          ${explBlock(q, order[q.id])}
           <div class="row end gap wrap">${cardBtn(q)}${canPropose() ? fixBtn(q, true) : ''}</div>${aiBlock(q, x.chosen)}</details>`;
       }).join('')}</div></div>`;
   countUp(view());
@@ -1142,6 +1212,7 @@ async function viewResult() {
   $('#onlyw').onchange = e => $$('#rev details').forEach(d => d.hidden = e.target.checked && d.dataset.w === '0');
   $$('[data-ai]').forEach(b => b.onclick = () => runAI(b, questions.find(q => String(q.id) === b.dataset.ai)));
   bindFix(); bindCardBtn(view());
+  $('#redou') && ($('#redou').onclick = () => startSession({ mode: 'practice', title: 'Ulangi soal yang ragu-ragu', questions: unsure }));
   $('#redo') && ($('#redo').onclick = () => startSession({ mode: 'practice', title: 'Ulangi soal yang salah', questions: wrong }));
 }
 
@@ -1164,7 +1235,7 @@ async function viewStats() {
     ${all.length ? `<div class="paper card pad"><h3>Kesiapan ujian</h3>${chamber(known, wrong.length)}</div>
     <div class="paper card pad"><h3>Akurasi per minggu</h3><div class="spark week" role="img" aria-label="${esc(weeks.filter(w => w.total).map(w => `Minggu ${day(w.from)}: ${pct(w.correct, w.total)}% dari ${w.total} jawaban`).join('; '))}">${weeks.map(w => `<div title="Mulai ${day(w.from)}: ${w.total ? `${w.correct} benar dari ${w.total} jawaban` : 'tidak ada latihan'}"><span>${w.total ? pct(w.correct, w.total) + '%' : '–'}</span>${w.total ? `<i style="height:${Math.max(3, pct(w.correct, w.total) * .72)}%"></i>` : ''}<small>${day(w.from)}</small></div>`).join('')}</div><p class="muted tiny">Tanggal menunjukkan hari Senin di awal minggu.</p></div>` : ''}
     ${plan.due.length + plan.later.length ? `<div class="paper card pad"><h3>Ulangan berjadwal</h3>
-      <p class="small muted">Soal yang pernah salah diulang ${GAPS.join(', ')} hari kemudian. Jaraknya bertambah setiap kali Anda menjawab benar, dan kembali ke 1 hari bila salah.</p>
+      <p class="small muted">Soal yang pernah salah atau Anda tandai ragu-ragu diulang ${GAPS.join(', ')} hari kemudian. Jaraknya bertambah setiap kali Anda menjawab benar tanpa ragu, dan kembali ke 1 hari bila salah.</p>
       <div class="stats3"><div><b>${plan.due.length}</b><span>waktunya diulang</span></div><div><b>${plan.later.length}</b><span>terjadwal nanti</span></div><div><b>${plan.later.length ? new Date(plan.later[0].due).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '–'}</b><span>jadwal berikutnya</span></div></div>
       ${plan.due.length ? `<button class="btn primary block" id="rev">Mulai ulangan ${Math.min(20, plan.due.length)} soal</button>` : ''}</div>` : ''}
     ${weak.length ? `<div class="paper card pad"><h3>Topik terlemah</h3>${weak.map(w => `<div class="row between brow2"><span>${esc(w.topic)} <span class="muted small">${pct(w.correct, w.total)}%</span></span><a class="btn small" href="#/latihan/${encodeURIComponent(w.topic)}">Latih</a></div>`).join('')}</div>` : ''}

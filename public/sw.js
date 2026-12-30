@@ -8,7 +8,8 @@ const SHELL = 'pk-aplikasi-v2', IMG = 'pk-gambar';
 const FILES = ['./', 'css/style.css', 'css/ambient.css', 'manifest.webmanifest', 'icon.svg', 'img/favicon-32.png', 'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png', 'img/apple-touch-icon.png',
   ...['app', 'api', 'art', 'bahan', 'config', 'csv', 'diff', 'files', 'icons', 'isi', 'links', 'md', 'offline', 'rotor', 'sample-data', 'store', 'study', 'tentang', 'ui', 'vendor/supabase'].map(f => `js/${f}.js`)];
 // Boleh tidak ada: maskot bisa dihapus tanpa mengubah berkas ini
-const OPTIONAL = ['js/mascot.js', ...['menunggu', 'mikroskop', 'mengangguk'].map(p => `img/maskot/maskot-${p}-anim.svg`)];
+// Gambarnya tidak diunduh di awal; tersimpan sendiri setelah pertama kali tampil.
+const OPTIONAL = ['js/mascot.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all([c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))), ...OPTIONAL.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => {}))])).then(() => self.skipWaiting()));

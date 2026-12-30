@@ -34,6 +34,7 @@ export function pickFresh(list, attempts, limit) {
 // Ulangan berjarak. Soal masuk jadwal begitu dijawab salah, lalu diulang 1, 3, 7, dan 21 hari
 // kemudian. Jawaban benar pada atau setelah harinya menaikkan jarak; jawaban salah kembali ke 1 hari.
 // Setelah benar di jarak terakhir, soal keluar dari jadwal.
+// Benar tetapi ditandai ragu-ragu: ikut dijadwalkan, dan jaraknya tidak naik.
 export const GAPS = [1, 3, 7, 21];
 const dayPlus = (ms, n) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime(); };
 export function reviewPlan(attempts, now = Date.now()) {
@@ -43,6 +44,7 @@ export function reviewPlan(attempts, now = Date.now()) {
     for (const x of answeredOf(a)) {
       const r = m.get(x.question_id);
       if (!x.correct) m.set(x.question_id, { step: 0, due: dayPlus(at, GAPS[0]), lapses: (r?.lapses || 0) + 1 });
+      else if (x.unsure) { if (!r) m.set(x.question_id, { step: 0, due: dayPlus(at, GAPS[0]), lapses: 0 }); else if (at >= r.due) r.due = dayPlus(at, GAPS[r.step]); }
       else if (r && at >= r.due) {
         if (r.step + 1 >= GAPS.length) m.delete(x.question_id);
         else { r.step++; r.due = dayPlus(at, GAPS[r.step]); }

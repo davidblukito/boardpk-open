@@ -364,7 +364,6 @@ details summary { cursor: pointer; color: var(--teal); font-weight: 700; margin:
 .flag { margin-top: 16px; color: var(--ink); display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
 .sess-nav { display: flex; gap: 12px; margin-bottom: 16px; }
 .sess-nav .btn { flex: 1; }
-@media (max-width: 899px) { .sess-nav { position: sticky; bottom: 0; z-index: 12; background: var(--paper); padding: 8px 0; } }
 .navgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 8px; margin: 12px 0; }
 .navgrid button { min-height: 40px; border-radius: var(--r-paper); border: 1.5px solid transparent; background: var(--surface2); color: var(--ink); font: inherit; font-weight: 700; font-size: 0.8125rem; cursor: pointer; }
 .navgrid .ans { background: var(--teal); color: #fff; border-color: var(--teal); }
@@ -499,6 +498,7 @@ select.native { position: absolute !important; width: 1px !important; height: 1p
 .seg button:hover { color: var(--ink); }
 .seg button.on { background: var(--surface); color: var(--teal); }
 .stepper { display: inline-grid; grid-template-columns: 40px minmax(56px, 1fr) 40px; align-items: center; gap: 2px; padding: 4px; background: var(--surface2); border-radius: var(--r-paper); max-width: 200px; margin-top: .3em; }
+.grid2 > label > .stepper { display: grid; max-width: none; min-height: 51px; margin-top: .3em; }
 .stepper input { background: transparent; border: 0; text-align: center; font-weight: 700; padding: .45em 0; box-shadow: none; -moz-appearance: textfield; }
 .stepper input:hover, .stepper input:focus { background: transparent; box-shadow: none; }
 .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -1146,3 +1146,61 @@ body.focus :is(.shell, .main-col) { background: var(--paper); } body.auth :is(.s
 @keyframes tepi-masuk { from { filter: blur(6px); } to { filter: blur(0); } } @keyframes tepi-keluar { from { filter: blur(0); } to { filter: blur(6px); } }
 /* ikon bidang di peta sel lebih besar supaya bentuknya jelas */
 .pcell i .tic { width: 29px; height: 29px; }
+
+/* Panah pindah soal di tepi halaman soal: tampil hanya saat tombol di bawah soal tidak terlihat,
+   dan hanya bila di samping kolom ada ruang (mulai 1080 px) */
+.qsides { display: none; }
+@media (min-width: 1080px) {
+  .qsides { display: block; position: sticky; top: 50vh; height: 0; z-index: 5; }
+  .qside { position: absolute; top: -28px; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line2); background: var(--paper-raised); color: var(--teal); cursor: pointer; box-shadow: inset 0 0 0 4px var(--paper-raised), inset 0 0 0 5px var(--line), 0 6px 16px rgba(16,42,60,.08); opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s, background .18s, color .18s, border-color .18s; }
+  .qsides.on .qside:not(:disabled) { opacity: 1; visibility: visible; }
+  .qside.prev { left: -76px; } .qside.next { right: -76px; }
+  .qside svg { width: 24px; height: 24px; transition: transform .18s; }
+  .qside:hover { background: var(--teal); border-color: var(--teal); color: var(--paper); box-shadow: inset 0 0 0 4px var(--teal), inset 0 0 0 5px color-mix(in srgb, var(--paper) 45%, transparent), 0 6px 16px rgba(16,42,60,.14); }
+  .qside:focus-visible { outline: 3px solid var(--teal2); outline-offset: 2px; }
+  .qside.prev:hover svg { transform: translateX(-2px); } .qside.next:hover svg { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) { .qside, .qside svg { transition: none; } .qside:hover svg { transform: none !important; } }
+
+/* Tanpa ruang untuk panah: bilah Sebelumnya/Berikutnya menempel di dasar layar */
+@media (max-width: 1079px) {
+  .sess-nav { position: sticky; bottom: 0; z-index: 12; margin: 0 -28px 16px; padding: 8px 28px calc(8px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--paper-line); }
+}
+@media (max-width: 899px) {
+  body.focus .main-col:has(.sess-nav) { display: flex; flex-direction: column; padding-bottom: 0; }
+  body.focus main:has(.sess-nav) { flex: 1; width: 100%; display: flex; flex-direction: column; }
+  .sess-nav { order: 9; margin: auto -14px 0; padding-inline: 14px; }
+  body.focus main:has(.sess-nav) > :not(.sess-nav, .sess-head) { flex: none; } body.focus main:has(.sess-nav) > .center { padding-bottom: 16px; }
+}
+
+/* Maskot di halaman soal (latihan): pojok kanan bawah panel, tidak bisa diklik.
+   Layar lebar: di tepi luar kolom, ikut turun saat digulir. Layar kecil: baris terakhir panel. */
+.qcard { position: relative; }
+.qm { display: none; pointer-events: none; }
+.mascot-on .qm.want { display: block; width: 56px; height: 56px; margin-left: auto; }
+.mascot-on .ai-box:has(.ai-out:empty) + .qm.want { margin-top: -56px; }
+.mascot-on .qm .mascot:not(.failed) { width: 100%; height: 100%; margin: 0; animation: qm-in .2s ease-out both; }
+.mascot-on .qm.idle { opacity: .7; }
+.qcard:has(.ai-wait.first) .qm { visibility: hidden; }
+.mascot-on .ai-wait .mascot:not(.failed) { width: 56px; height: 56px; margin: 0; flex: none; }
+.mascot-on .ai-wait .mascot:not(.failed) + .mitosis { display: none; }
+.ai-wait small { font-size: .8125rem; }
+@keyframes qm-in { from { opacity: 0; } }
+@media (max-width: 768px) { .mascot-on .qm.want { width: 44px; height: 44px; } .mascot-on .ai-box:has(.ai-out:empty) + .qm.want { margin-top: -44px; } }
+@media (min-width: 1080px) {
+  .mascot-on .qm.want, .mascot-on .ai-box:has(.ai-out:empty) + .qm.want { position: absolute; left: calc(100% + 20px); top: 0; bottom: 0; width: 56px; height: auto; margin: 0; display: flex; align-items: flex-end; }
+  .mascot-on .qm .mascot:not(.failed) { position: sticky; bottom: 24px; height: 56px; }
+}
+@media (prefers-reduced-motion: reduce) { .mascot-on .qm .mascot { animation: none !important; } }
+
+/* Tanda ragu-ragu: bisa dipasang sebelum atau sesudah menjawab */
+.qmeta > div { min-width: 0; } .qmeta > .row { flex: none; }
+.unsure { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px 0 10px; margin-right: 4px; border: 1px solid var(--line2); border-radius: var(--r-cap); background: var(--paper-raised); color: var(--ink2); font: inherit; font-size: .8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.unsure svg { width: 18px; height: 18px; } .unsure:hover { border-color: var(--amber); color: var(--ink); }
+.unsure[aria-pressed=true] { background: var(--warnbg); border-color: var(--amber); color: var(--warn); } .unsure[aria-pressed=true] svg { fill: var(--amber); }
+.unsure:focus-visible { outline: 3px solid var(--teal2); outline-offset: 2px; }
+.pdots i { position: relative; } .pdots i.flg::after { content: ''; position: absolute; left: 50%; top: 11px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--amber); } .pdots i.cur.flg::after { transform: scaleY(.69); }
+.tag.uns { flex: none; background: var(--warnbg); color: var(--warn); } .tag.uns svg { width: 12px; height: 12px; }
+.wlist button > b.okc { color: var(--ok); }
+@media (max-width: 899px), (pointer: coarse) { .unsure { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .unsure { transition: none; } }
